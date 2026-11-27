@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<title>Simulating a $150 robot arm, Vato Labs</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A blind, pre-registered test of a fitted servo twin for the SO-101 robot arm: fitting removes 86 % of the stock simulator's error, the twin beats fitted BAM by 16 %, a twin-trained policy closes 88 % of the gap to real data, and what is left looks like the hardware.">
+<meta property="og:title" content="Simulating a $150 robot arm: where the model stops and the hardware starts">
+<meta property="og:description" content="Blind test of a fitted SO-101 servo twin. 86 % of stock sim error removed; a sim-trained robot gets 88 % of the way to real data.">
+<meta property="og:image" content="https://vatolabs.com/img/sysid/arm_chrono.jpg">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#020202">
+<link rel="canonical" href="https://vatolabs.com/sysid-report">
+<link rel="icon" href="/logo.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/logo.png">
+<link rel="preload" href="/fonts/overpass-var.woff2" as="font" type="font/woff2" crossorigin>
+<script>(function(){var d=document.documentElement,t=null;try{t=localStorage.getItem('theme')}catch(e){}if(t==='light'||t==='dark')d.setAttribute('data-theme',t)})()</script>
+</head>
+<body>
+<style>
+@font-face{font-family:"Overpass";src:url("/fonts/overpass-var.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Overpass";src:url("/fonts/overpass-var-italic.woff2") format("woff2");font-weight:100 900;font-style:italic;font-display:swap}
+@font-face{font-family:"Overpass Mono";src:url("/fonts/overpass-mono-var.woff2") format("woff2");font-weight:300 700;font-style:normal;font-display:swap}
+html{-webkit-text-size-adjust:100%}
+body{margin:0}
+.navr{display:flex;align-items:center;gap:14px}
+.theme{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid rgba(241,234,209,.38);background:transparent;color:var(--film-ink);cursor:pointer}
+.theme:hover{border-color:var(--film-ink)}
+/* Vato Labs house style: one black film still of the real arm above a framed engineering drawing sheet.
+   Light = drawing print, dark = CAD model space. Green marks data only (our twin). Square corners, no shadows. */
+:root {
+  --film: #020202; --film-ink: #f1ead1; --film-ink-2: #b3ad99;
+  --sheet: #fcfcfb; --ink: #111214; --ink-2: #4a4d52; --hair: #cbced2; --band: #eff0f1;
+  --data: #12804a; --data-wash: rgba(18, 128, 74, 0.14); --mute: #9aa0a7;
+  --f: "Overpass", "Helvetica Neue", Arial, sans-serif;
+  --fm: "Overpass Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --edge: clamp(6px, 1.1vw, 16px);
+  --space: clamp(48px, 6vw, 88px);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --sheet: #131518; --ink: #e8eaed; --ink-2: #a3a8af; --hair: #30343a; --band: #1b1e22;
+  --data: #3fcf8e; --data-wash: rgba(63, 207, 142, 0.18); --mute: #6b7179; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --sheet: #131518; --ink: #e8eaed; --ink-2: #a3a8af; --hair: #30343a; --band: #1b1e22;
+  --data: #3fcf8e; --data-wash: rgba(63, 207, 142, 0.18); --mute: #6b7179; color-scheme: dark }
+
+*, *::before, *::after { box-sizing: border-box; }
+body { background: var(--film); color: var(--ink); font: 400 clamp(1rem, 0.96rem + 0.2vw, 1.0938rem)/1.6 var(--f);
+  -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, figure, ol, ul { margin: 0; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; text-decoration-color: var(--hair); }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.in { max-width: 1040px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.mono, .num { font-family: var(--fm); font-variant-numeric: tabular-nums; }
+
+/* ---------- film still ---------- */
+.film { background: var(--film); color: var(--film-ink); }
+.film ::selection { background: var(--film-ink); color: var(--film); }
+.nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 18px; }
+.nav svg { height: 40px; width: auto; display: block; }
+.nav span { font: 500 0.75rem/1.3 var(--fm); letter-spacing: 0.06em; text-transform: uppercase; color: var(--film-ink-2); text-align: right; }
+.still { position: relative; }
+.still img { width: 100%; aspect-ratio: 8 / 3; object-fit: cover; }
+.still figcaption { position: absolute; bottom: 10px; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px));
+  font-size: 0.78rem; line-height: 1.35; color: var(--film-ink-2); }
+@media (max-width: 700px) { .still img { aspect-ratio: 2 / 1; } .still figcaption { position: static; padding: 8px max(16px, env(safe-area-inset-left, 0px)) 0; } }
+.head { padding-block: 28px 40px; display: grid; gap: 18px; }
+.head h1 { font-size: clamp(2.2rem, 1rem + 3.6vw, 4.1rem); font-weight: 800; line-height: 0.98; letter-spacing: -0.025em;
+  max-width: 17ch; text-wrap: balance; }
+.head .by { font: 500 0.8rem/1.5 var(--fm); letter-spacing: 0.04em; color: var(--film-ink-2); display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.head .lede { font-size: clamp(1.1rem, 1rem + 0.45vw, 1.35rem); line-height: 1.45; max-width: 60ch; color: var(--film-ink); text-wrap: pretty; }
+
+/* ---------- drawing sheet ---------- */
+.sheet { background: var(--sheet); margin: 0 var(--edge); border-inline: 2px solid var(--ink); }
+.ruler { display: grid; grid-template-columns: repeat(8, 1fr); height: 30px; border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--ink); font: 500 0.75rem/28px var(--fm); color: var(--ink-2); text-align: center; background: var(--sheet); }
+.ruler span + span { border-left: 1px solid var(--ink); }
+.ruler.foot { border-top: 1px solid var(--ink); border-bottom: 2px solid var(--ink); }
+@media (max-width: 700px) { .ruler { grid-template-columns: repeat(4, 1fr); } .ruler span:nth-child(n+5) { display: none; } }
+.view { padding-block: var(--space); border-top: 1px solid var(--hair); }
+.view:first-of-type { border-top: 0; }
+.col { max-width: 66ch; display: grid; gap: 14px; }
+h2 { font-size: clamp(1.45rem, 1.15rem + 1.2vw, 2.1rem); font-weight: 700; line-height: 1.12; letter-spacing: -0.012em;
+  text-wrap: balance; padding-bottom: 8px; border-bottom: 2px solid var(--ink); justify-self: start; margin-bottom: 8px; }
+h2 .n { font-family: var(--fm); font-weight: 500; color: var(--ink-2); margin-right: 0.5em; }
+h3 { font-size: 1.2rem; font-weight: 700; line-height: 1.25; margin-top: 18px; text-wrap: balance; }
+p b { font-weight: 700; }
+.ink2 { color: var(--ink-2); }
+
+/* key numbers: a parts-list style strip */
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--ink); }
+.keys > div { padding: 18px 16px 20px; min-width: 0; display: grid; gap: 6px; align-content: start; }
+.keys > div + div { border-left: 1px solid var(--hair); }
+.keys .v { font: 600 clamp(1.8rem, 1.3rem + 1.6vw, 2.6rem)/1 var(--fm); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.keys .v.hi { color: var(--data); }
+.lab { font: 500 0.72rem/1.3 var(--fm); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.keys p { font-size: 0.9rem; line-height: 1.45; color: var(--ink-2); }
+@media (max-width: 860px) { .keys { grid-template-columns: repeat(2, 1fr); }
+  .keys > div:nth-child(3) { border-left: 0; } .keys > div:nth-child(n+3) { border-top: 1px solid var(--hair); } }
+
+/* figures */
+figure { margin-top: 28px; display: grid; gap: 10px; }
+.plate { border: 1px solid var(--ink); padding: 16px; overflow-x: auto; background: var(--sheet); }
+figcaption { font-size: 0.9rem; line-height: 1.5; color: var(--ink-2); max-width: 78ch; }
+figcaption .fn { font: 600 0.8rem/1 var(--fm); color: var(--ink); margin-right: 0.5em; letter-spacing: 0.02em; }
+figcaption b { color: var(--ink); font-weight: 700; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--ink); }
+.pair > div { min-width: 0; position: relative; }
+.pair > div + div { border-left: 1px solid var(--ink); }
+.pair img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; filter: grayscale(1); }
+.pair .lab { position: absolute; left: 0; top: 0; background: var(--sheet); color: var(--ink); padding: 5px 8px;
+  border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+@media (max-width: 560px) { .pair { grid-template-columns: 1fr; } .pair > div + div { border-left: 0; border-top: 1px solid var(--ink); } }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 0.85rem; color: var(--ink-2); margin-bottom: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend svg { width: 14px; height: 14px; overflow: visible; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; }
+.two > div { min-width: 0; }
+svg text { font-family: var(--f); }
+svg .t { fill: var(--ink-2); font-size: 12px; }
+svg .tn { fill: var(--ink); font-size: 12px; font-family: var(--fm); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; stroke-linejoin: round; }
+svg .th { fill: var(--ink); font-size: 13px; font-weight: 700; }
+svg .grid line { stroke: var(--hair); stroke-width: 1; }
+svg .mk { cursor: default; }
+svg .mk:hover { stroke: var(--ink); stroke-width: 2; }
+
+/* process steps */
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); margin-top: 24px; }
+.step { padding: 12px 14px 16px; min-width: 0; display: grid; gap: 4px; align-content: start; }
+.step + .step { border-left: 1px solid var(--hair); }
+.step b { font-size: 0.98rem; line-height: 1.25; }
+.step span:last-child { font-size: 0.86rem; color: var(--ink-2); line-height: 1.45; }
+@media (max-width: 860px) { .steps { grid-template-columns: 1fr; } .step + .step { border-left: 0; border-top: 1px solid var(--hair); } }
+
+/* hardware spec list */
+.specs { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); margin-top: 24px; }
+.specs > div { padding: 14px 16px 18px; min-width: 0; display: grid; gap: 6px; align-content: start; border-bottom: 1px solid var(--hair); }
+.specs > div:nth-child(3n+2), .specs > div:nth-child(3n+3) { border-left: 1px solid var(--hair); }
+.specs > div:nth-last-child(-n+3) { border-bottom: 0; }
+.specs .v { font: 600 1.7rem/1 var(--fm); font-variant-numeric: tabular-nums; }
+.specs p { font-size: 0.88rem; color: var(--ink-2); line-height: 1.45; }
+@media (max-width: 760px) { .specs { grid-template-columns: 1fr 1fr; }
+  .specs > div { border-left: 0 !important; border-bottom: 1px solid var(--hair) !important; }
+  .specs > div:nth-child(even) { border-left: 1px solid var(--hair) !important; }
+  .specs > div:nth-last-child(-n+2) { border-bottom: 0 !important; } }
+
+/* verdict table */
+.tablewrap { overflow-x: auto; margin-top: 20px; }
+table { border-collapse: collapse; width: 100%; min-width: 600px; font-size: 0.92rem; }
+thead th { background: var(--band); font: 600 0.75rem/1.2 var(--f); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink);
+  text-align: left; padding: 10px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+td { padding: 10px; border-bottom: 1px solid var(--hair); vertical-align: top; }
+tbody tr:hover { background: var(--band); }
+td.num { font-family: var(--fm); font-size: 0.85rem; white-space: nowrap; }
+.tag { font: 600 0.7rem/1 var(--fm); letter-spacing: 0.06em; padding: 4px 7px; white-space: nowrap; display: inline-block; border: 1px solid var(--ink); }
+.tag.pass { background: var(--ink); color: var(--sheet); }
+.tag.fail { border-width: 2px; padding: 3px 6px; }
+.tag.inc { border-style: dashed; }
+.tag.nr { border-style: dotted; color: var(--ink-2); border-color: var(--ink-2); }
+.note { font-size: 0.9rem; color: var(--ink-2); border-left: 2px solid var(--ink); padding-left: 14px; }
+.refs { font-size: 0.86rem; color: var(--ink-2); padding-left: 0; list-style: none; counter-reset: r; display: grid; gap: 6px; }
+.refs li { counter-increment: r; display: grid; grid-template-columns: 2.4em 1fr; }
+.refs li::before { content: "[" counter(r) "]"; font-family: var(--fm); color: var(--ink); }
+
+/* title block footer */
+.titleblock { display: grid; grid-template-columns: 1.4fr repeat(4, 1fr); border-top: 2px solid var(--ink); }
+.titleblock > div { padding: 10px 14px 12px; min-width: 0; display: grid; gap: 4px; border-left: 1px solid var(--ink); }
+.titleblock > div:first-child { border-left: 0; background: var(--film); }
+.titleblock .val { font-size: 0.92rem; font-weight: 600; }
+.titleblock svg { height: 34px; width: auto; }
+@media (max-width: 760px) { .titleblock { grid-template-columns: 1fr 1fr; }
+  .titleblock > div:first-child { grid-column: 1 / -1; }
+  .titleblock > div:nth-child(even) { border-left: 0; } .titleblock > div:nth-child(n+2) { border-top: 1px solid var(--ink); } }
+.endpad { height: 24px; background: var(--film); }
+
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--sheet); font-size: 12px; line-height: 1.45;
+  padding: 7px 10px; max-width: 280px; z-index: 20; }
+#tip b { font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header class="film">
+  <div class="in nav">
+    <a href="/" aria-label="Vato Labs home" style="color:inherit"><svg viewBox="-20 -10 1960 1940" role="img" aria-label="Vato Labs"><g fill="#f1ead1"><path transform="translate(-10.0 950.0) scale(1.00000 -1.29252)" d="M287 0C312 0 327 9 342 42L392 152C421 215 430 257 430 341V700C430 722 417 735 395 735H265C243 735 230 724 230 700V35C230 13 243 0 265 0ZM175 0C197 0 210 13 210 35V700C210 722 197 735 175 735H45C23 735 10 724 10 700V341C10 257 19 215 48 152L98 42C113 9 128 0 153 0Z"/><path transform="translate(430.0 950.0) scale(1.00000 -1.29252)" d="M395 0C417 0 430 13 430 35V394C430 478 421 520 392 583L342 693C327 726 312 735 287 735H265C243 735 230 722 230 700V419C230 397 243 384 265 384H316C320 384 322 382 322 378V370C322 366 320 364 316 364H265C243 364 230 351 230 329V35C230 11 243 0 265 0ZM175 0C197 0 210 13 210 35V329C210 351 197 364 175 364H124C120 364 118 366 118 370V378C118 382 120 384 124 384H175C197 384 210 397 210 419V700C210 722 197 735 175 735H153C128 735 113 726 98 693L48 583C19 520 10 478 10 394V35C10 11 23 0 45 0Z"/><path transform="translate(870.0 950.0) scale(1.00000 -1.29252)" d="M375 0C397 0 410 13 410 35V700C410 722 397 735 375 735H245C223 735 210 722 210 700V35C210 13 223 0 245 0ZM155 482C177 482 190 495 190 517V700C190 722 177 735 155 735H45C23 735 10 722 10 700V517C10 495 23 482 45 482ZM575 482C597 482 610 495 610 517V700C610 722 597 735 575 735H465C443 735 430 722 430 700V517C430 495 443 482 465 482Z"/><path transform="translate(1490.0 950.0) scale(1.00000 -1.29252)" d="M266 0C355 0 430 63 430 174V561C430 672 355 735 266 735H265C243 735 230 722 230 700V35C230 13 243 0 265 0ZM175 0C197 0 210 13 210 35V700C210 722 197 735 175 735H174C85 735 10 672 10 561V174C10 63 85 0 174 0Z"/><path transform="translate(-10.5 1920.0) scale(1.05000 -1.29252)" d="M175 0C197 0 210 13 210 35V700C210 722 197 735 175 735H45C23 735 10 722 10 700V35C10 13 23 0 45 0ZM375 0C397 0 410 13 410 35V210C410 232 397 245 375 245H265C243 245 230 232 230 210V35C230 13 243 0 265 0Z"/><path transform="translate(430.0 1920.0) scale(1.00000 -1.29252)" d="M395 0C417 0 430 13 430 35V394C430 478 421 520 392 583L342 693C327 726 312 735 287 735H265C243 735 230 722 230 700V419C230 397 243 384 265 384H316C320 384 322 382 322 378V370C322 366 320 364 316 364H265C243 364 230 351 230 329V35C230 11 243 0 265 0ZM175 0C197 0 210 13 210 35V329C210 351 197 364 175 364H124C120 364 118 366 118 370V378C118 382 120 384 124 384H175C197 384 210 397 210 419V700C210 722 197 735 175 735H153C128 735 113 726 98 693L48 583C19 520 10 478 10 394V35C10 11 23 0 45 0Z"/><path transform="translate(865.7 1920.0) scale(1.42857 -1.29252)" d="M175 0C197 0 210 13 210 35V700C210 722 197 735 175 735H45C23 735 10 724 10 700V35C10 11 23 0 45 0ZM266 397C355 397 430 460 430 561V571C430 672 355 735 266 735H265C243 735 230 722 230 700V432C230 410 243 397 265 397ZM266 0C355 0 430 63 430 184V195C430 316 355 379 266 379H265C243 379 230 366 230 344V35C230 13 243 0 265 0Z"/><path transform="translate(1490.0 1920.0) scale(1.00000 -1.29252)" d="M266 0C355 0 430 53 430 159V269C430 375 383 413 306 442L252 462C222 473 210 483 210 517V700C210 724 197 735 175 735H174C85 735 10 682 10 576V478C10 372 57 334 134 305L188 285C218 274 230 264 230 230V35C230 11 243 0 265 0ZM395 482C417 482 430 495 430 517V576C430 682 355 735 266 735H265C243 735 230 722 230 700V517C230 493 243 482 265 482ZM175 0C197 0 210 13 210 35V230C210 254 197 265 175 265H45C23 265 10 252 10 230V159C10 53 85 0 174 0Z"/></g></svg></a>
+    <div class="navr"><span>Technical report · v2<br>not yet peer reviewed</span>
+    <button class="theme" id="theme" type="button" aria-label="Switch light or dark" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9 1.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg></button></div>
+  </div>
+  <figure class="still" style="margin-top:0">
+    <img src="/img/sysid/arm_chrono.jpg" alt="Six frames of the SO-101 twin laid left to right on black, dim to bright: the arm leaves its parked pose and reaches forward and up" width="2400" height="900">
+    <figcaption>The twin replaying a real move out of the parked pose, from the arm's own sensors (day 2 blind test, 26 Nov).</figcaption>
+  </figure>
+  <div class="in head">
+    <h1>Simulating a $150 robot arm: where the model stops and the hardware starts</h1>
+    <div class="by"><span>Vato Inasaridze · Vato Labs</span><span>26 November 2026</span><span>SO-101 arm · Feetech STS3215 servos</span></div>
+    <p class="lede">Stock simulators put a cheap robot arm's gripper about 2 cm away from where the real one is. We fitted a model of the arm's servos and tested it blind, on a new day, with motions it had never seen. One fitted model removes most of the error. Our twin removes a bit more. A robot trained only in the fitted simulator gets most of the way to one trained on real data. What is left looks like the hardware itself.</p>
+  </div>
+</header>
+
+<main class="sheet">
+  <div class="ruler" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+
+  <section class="keys" aria-label="Key numbers">
+    <div><span class="lab">Fitting a servo model</span><span class="v">86 %</span><p>of the stock simulator's error removed, on motion never seen before</p></div>
+    <div><span class="lab">Our twin vs fitted BAM</span><span class="v hi">−16 %</span><p>error, against the best published servo model fitted on the same data</p></div>
+    <div><span class="lab">Sim-trained robot</span><span class="v hi">88 %</span><p>of the way from a stock-simulator policy to one trained on real data</p></div>
+    <div><span class="lab">Other people's arms</span><span class="v">26 / 26</span><p>public SO-101 arms predicted better after 1 minute of their own data</p></div>
+  </section>
+
+  <section class="view"><div class="in">
+    <div class="col">
+      <h2><span class="n">1</span>The problem</h2>
+      <p>The SO-101 is a popular open-source robot arm that costs about $150 in parts. People train robot policies for it in simulation, then run them on the real arm. That only works if the simulator moves like the real arm.</p>
+      <p>It does not. Each joint is driven by a hobby servo with its own hidden control loop, a speed limit in its firmware, and gears with slack. The standard simulator model ignores most of this. On 10 public arms it is 27 mm off at the gripper while the arm moves, and it reacts to commands in 24 to 40 ms where real arms take 121 to 187 ms.</p>
+      <p>We asked two questions. How much of that gap can a fitted model close? And when modelling stops helping, what is the hardware doing that no model here captures?</p>
+    </div>
+    <figure>
+      <div class="pair">
+        <div><span class="lab">Real arm</span><img src="/img/sysid/arm_real_tags.jpg" alt="The real SO-101 arm, seen by one of the two test cameras, with AprilTag markers on the gripper" width="800" height="600" loading="lazy"></div>
+        <div><span class="lab">Its twin</span><img src="/img/sysid/arm_twin.jpg" alt="The SO-101 digital twin rendered in MuJoCo on a black background" width="800" height="600" loading="lazy"></div>
+      </div>
+      <figcaption><span class="fn">Fig. 1</span><b>The arm and its twin.</b> Left: the real arm, as one of our two check cameras sees it (19 Nov). The square markers let the cameras measure where the gripper is. Right: the simulated arm in MuJoCo, driven by our fitted servo model.</figcaption>
+    </figure>
+  </div></section>
+
+  <section class="view"><div class="in">
+    <div class="col">
+      <h2><span class="n">2</span>How we tested it</h2>
+      <p>Everything was decided before we saw the test data. We wrote down every model, every test and every pass bar in advance, fitted all models on day 1, locked them with file fingerprints, and only then ran day 2.</p>
+    </div>
+    <div class="steps" role="list">
+      <div class="step" role="listitem"><span class="lab">23 Nov</span><b>Test motions sealed</b><span>Day 2's motions are generated and locked away unseen.</span></div>
+      <div class="step" role="listitem"><span class="lab">24–25 Nov · day 1</span><b>Training data</b><span>11 motion blocks, bare arm and with 200 g at the gripper.</span></div>
+      <div class="step" role="listitem"><span class="lab">25 Nov 22:45</span><b>15 models frozen</b><span>Fitted, fingerprinted and committed before day 2.</span></div>
+      <div class="step" role="listitem"><span class="lab">26 Nov · day 2</span><b>Blind test</b><span>The sealed motions run on the real arm, bare and loaded.</span></div>
+      <div class="step" role="listitem"><span class="lab">26 Nov</span><b>Scored once</b><span>One run of the scoring script decides every verdict.</span></div>
+    </div>
+    <div class="col" style="margin-top:24px">
+      <p><b>Error</b> in this report means how far the simulated gripper tip is from the real one while the arm moves, averaged over a motion (root mean square, in millimetres). Each test motion is one unit. Intervals are 99 % bootstrap intervals over units, with each kind of motion weighted equally.</p>
+      <h3>Are the arm's own sensors good enough to judge?</h3>
+      <p>The real gripper position comes from the angle sensors inside the servos. We checked them against two cameras that track the markers in Fig. 1. At 167 still poses the sensors and cameras agree within 1.1 to 1.5 mm, and only 0.6 mm of that is random. When the arm landed 4.5 to 5.6 mm apart at the same target, the sensors saw it and missed at most 0.6 mm.</p>
+      <p>For comparing models, small sensor errors barely matter, because they shift the real arm and every model's prediction in the same way. A sensor error of the size the cameras found changes a model comparison by 0.2 %, and by about 4 % at worst. The differences we report are 15 to 16 %.</p>
+    </div>
+    <figure>
+      <div class="plate"><svg id="sensor" role="img" aria-label="Bar chart: the effects measured (16 and 15 percent) are much larger than what sensor error can change (0.2 percent, at most about 4 percent)"></svg></div>
+      <figcaption><span class="fn">Fig. 2</span><b>Sensor error is far too small to change the verdicts.</b> Size of the differences between models that we report, against how much a sensor error of the size the cameras measured could move them. The upper bound is our estimate, not a measurement. One limit: the cameras checked still poses only. And absolute claims about where the real gripper is carry an extra 1.5 to 3 mm.</figcaption>
+    </figure>
+  </div></section>
+
+  <section class="view"><div class="in">
+    <div class="col">
+      <h2><span class="n">3</span>Results</h2>
+    </div>
+    <figure>
+      <div class="plate">
+        <div class="legend">
+          <span><svg viewBox="0 0 14 14"><rect x="1" y="3" width="12" height="8" fill="var(--mute)"/></svg>no data from this arm</span>
+          <span><svg viewBox="0 0 14 14"><rect x="1" y="3" width="12" height="8" fill="var(--ink)"/></svg>BAM, fitted to this arm</span>
+          <span><svg viewBox="0 0 14 14"><rect x="1" y="3" width="12" height="8" fill="var(--data)"/></svg>our twin</span>
+          <span><svg viewBox="0 0 14 14"><rect x="1.5" y="3.5" width="11" height="7" fill="var(--data-wash)" stroke="var(--data)"/></svg>add-ons on the twin</span>
+        </div>
+        <svg id="ladder" role="img" aria-label="Bar chart of remaining error for each model, from 21.5 mm for the stock simulator to 2.2 mm for the twin with a learned correction"></svg>
+      </div>
+      <figcaption><span class="fn">Fig. 3</span><b>Most of the gap closes in one step.</b> Remaining error on the day 2 blind test (bare arm, 108 motions of 7 kinds), adding one piece of modelling at a time. A published servo model (BAM) cuts the stock error by three quarters with no data from this arm. Fitting it to this arm gets to 3.2 mm. Our twin gets to 2.5 mm. Add-ons move it by tenths of a millimetre. The dashed line is the random part, measured by running the same motions twice.</figcaption>
+    </figure>
+
+    <div class="col" style="margin-top:28px">
+      <h3>Fitting removes most of the error</h3>
+      <p>A servo model fitted to this arm removes 86 % of the stock simulator's error [81, 87 %] on motion it never saw. That passes the pre-registered bar. Adding only the measured command delay to the stock model removes 30 %; adding only the firmware's speed limit removes 5 %. Most of the gain needs a model of the servo's own control loop.</p>
+      <h3>Our twin beats fitted BAM, modestly</h3>
+      <p>With the same training data, our twin has 16 % less error than BAM fitted to the same arm (ratio 0.84 [0.69, 0.96], better on 6 of 7 kinds of motion). The gain is large on slow ramps (57 % less error) and steps (70 % less) and near zero on fast, smooth motion.</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <div class="legend">
+          <span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="var(--sheet)" stroke="var(--mute)" stroke-width="2"/></svg>stock simulator</span>
+          <span><svg viewBox="0 0 14 14"><rect x="2" y="2" width="10" height="10" fill="var(--ink)"/></svg>BAM, fitted</span>
+          <span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="var(--data)"/></svg>our twin</span>
+        </div>
+        <div class="two">
+          <div><svg id="fam-bare" role="img" aria-label="Error by kind of motion, bare arm"></svg></div>
+          <div><svg id="fam-200" role="img" aria-label="Error by kind of motion, 200 g payload"></svg></div>
+        </div>
+      </div>
+      <figcaption><span class="fn">Fig. 4</span><b>The ranking holds with a payload; the error roughly doubles.</b> Error per kind of motion (median over motions, log scale). Left: bare arm. Right: with 200 g taped at the gripper. Under load the twin stays 4 to 8 times better than the stock simulator and level with or ahead of fitted BAM, with its clearest lead on slow ramps and steps. Its error grows 1.2 to 2.4 times. The loaded results are exploratory: no pass bar was set for them.</figcaption>
+    </figure>
+
+    <div class="col" style="margin-top:28px">
+      <h3>Extra modelling buys little</h3>
+      <p>We tested three add-ons on top of the twin, each fitted on the same day 1 data: a pose-dependent correction, friction with memory, and a neural network trained on the twin's leftover error. The first two change nothing measurable. The network removes another 15 % (ratio 0.85 [0.76, 0.93]) but misses the pre-registered bar of 0.9, so that result is inconclusive. More day 1 data did not help the twin either (ratio 0.99).</p>
+      <h3>Per-arm fits carry over to other people's arms</h3>
+      <p>The blind test used one arm. To check other arms, we used public recordings from the LeRobot community. On 26 arms we had never used for anything, a fit on one minute of each arm's own data beat both the stock model and our single generic setting on every arm.</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <div class="legend">
+          <span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="var(--sheet)" stroke="var(--mute)" stroke-width="2"/></svg>stock simulator</span>
+          <span><svg viewBox="0 0 14 14"><path d="M7 1 L13 7 L7 13 L1 7 Z" fill="var(--ink-2)"/></svg>one generic setting for all arms</span>
+          <span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="var(--data)"/></svg>fitted on 1 min of that arm</span>
+        </div>
+        <svg id="arms" role="img" aria-label="Dot plot of error per public arm for three models"></svg>
+      </div>
+      <figcaption><span class="fn">Fig. 5</span><b>Every arm is different, and one minute of data is enough to learn its differences.</b> Held-out error on 26 public SO-101 arms (490 recorded episodes, log scale), one row per arm, sorted by stock error. Pooled: stock 26.5 mm, generic 13.4 mm, per-arm fit 5.9 mm. A shared model trained on 34 other arms and then adapted did not beat the plain per-arm fit (ratio 0.96 [0.91, 1.01], inconclusive).</figcaption>
+    </figure>
+
+    <div class="col" style="margin-top:28px">
+      <h3>Weighing a payload with the model</h3>
+      <p>If the twin captures the arm well, it should notice a payload. We replayed each day 2 block in the twin at every mass from 0 to 300 g and picked the mass whose motion best matched the real arm. It named every bare block within 20 g, but read the 200 g blocks as 200 to 260 g (median error 40 g, bar 30 g). Inconclusive, with a consistent overestimate.</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <div class="legend">
+          <span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.5" fill="var(--data)"/></svg>twin</span>
+          <span><svg viewBox="0 0 14 14"><path d="M7 1 L13 7 L7 13 L1 7 Z" fill="var(--ink-2)"/></svg>twin + learned correction</span>
+          <span><svg viewBox="0 0 14 14"><rect x="0" y="5" width="14" height="4" fill="var(--hair)"/></svg>true mass</span>
+        </div>
+        <svg id="mass" role="img" aria-label="Estimated payload mass for each test block against the true mass"></svg>
+      </div>
+      <figcaption><span class="fn">Fig. 6</span><b>The twin can tell a loaded arm from a bare one, but overestimates the load.</b> Each mark is one day 2 block (11 bare, 8 loaded). The estimator never saw which block was which. The learned correction is closer (median error 25 g) but was not the pre-registered estimator.</figcaption>
+    </figure>
+
+    <div class="col" style="margin-top:28px">
+      <h3>A robot trained in the fitted simulator gets most of the way to real data</h3>
+      <p>The point of a better simulator is a better robot. On 19 November we trained the same tracking policy in different simulators and ran each on the real arm along 20 fast paths. A policy trained in the stock simulator missed by 29 mm. One trained on 20 minutes of real arm data missed by 4.4 mm. Trained only in our twin, the policy missed by 7.2 mm: it closed <b>88 %</b> of that gap without any real data in training. It beat the stock-trained policy on all 20 paths and the NVIDIA-trained one by 1.5 times.</p>
+      <p>It did not beat the BAM-trained policy (5.7 mm, 95 % of the gap), which failed our pre-registered claim. Replaying those paths explains why: on this kind of fast, bare-arm motion the twin predicts the arm no better than BAM (ratio 1.04).</p>
+    </div>
+
+    <figure>
+      <div class="plate">
+        <div class="legend">
+          <span><svg viewBox="0 0 14 14"><rect x="1" y="3" width="12" height="8" fill="var(--mute)"/></svg>stock or other simulator</span>
+          <span><svg viewBox="0 0 14 14"><rect x="1" y="3" width="12" height="8" fill="var(--ink)"/></svg>BAM</span>
+          <span><svg viewBox="0 0 14 14"><rect x="1" y="3" width="12" height="8" fill="var(--data)"/></svg>our twin</span>
+          <span><svg viewBox="0 0 14 14"><rect x="1.5" y="3.5" width="11" height="7" fill="var(--sheet)" stroke="var(--ink)"/></svg>real arm data</span>
+        </div>
+        <svg id="policy" role="img" aria-label="Bar chart of real-arm tracking error by how the policy was trained, with the gap closed by the twin-trained policy marked"></svg>
+        <svg id="hybrid" role="img" aria-label="Bar chart of real-arm tracking error for policies trained on 5 minutes of real data, alone and mixed with simulator data" style="margin-top:18px"></svg>
+      </div>
+      <figcaption><span class="fn">Fig. 7</span><b>Simulation gets the robot most of the way; real data still wins.</b> Median tracking error on the real arm over 20 fast paths, one policy each, judged by the arm's own sensors (19 Nov, one evening). Top: trained on one source only. The dimension marks the gap between a stock-simulator policy and a real-data policy, and how much of it the twin closes. Bottom: the hybrid, 5 minutes of real data mixed with 200 minutes from a simulator.</figcaption>
+    </figure>
+
+    <div class="col" style="margin-top:28px">
+      <h3>Hybrid: real data plus simulation</h3>
+      <p>We also tried mixing 5 minutes of real data with 200 minutes of simulated data. Adding twin data cut the error from 7.0 to 6.5 mm, but the interval includes no change (ratio 0.87 [0.75, 1.005]). BAM data did help (0.79 [0.69, 0.85]), but twin and BAM mixes were not clearly different from each other (1.15 [0.92, 1.26]). NVIDIA's model did not help. So we have no conclusion yet on what the twin adds in a hybrid.</p>
+      <h3>Policy training got little time</h3>
+      <p>This was a small experiment: one evening, one tracking task, one deployed policy per simulator, and little time spent on training. The twin's lead over BAM is largest on slow, precise moves and under load (Fig. 4: with 200 g, ramps 3.7 vs 6.9 mm, steps 3.9 vs 5.7 mm). Tasks that carry loads may show a bigger benefit from the twin than fast, bare-arm tracking did. That is a hypothesis for the next test, not a result.</p>
+    </div>
+  </div></section>
+
+  <section class="view"><div class="in">
+    <div class="col">
+      <h2><span class="n">4</span>Where the hardware takes over</h2>
+      <p>After the twin, 2.5 mm of error is left. Running the same motions twice shows only 0.9 mm of it is random, so about 2.3 mm is repeatable: the arm does it the same way every time, yet none of our models predicts it. Direct measurements on day 1 point at the gearbox and the servo's control loop.</p>
+    </div>
+    <div class="specs">
+      <div><span class="lab">Slack at reversals</span><span class="v">1.1–2.8°</span><p>a joint does not move until the command has reversed this far. The stock model assumes 1°.</p></div>
+      <div><span class="lab">Same target, two answers</span><span class="v">24 mm</span><p>apart at the gripper, depending on which side the joint came from.</p></div>
+      <div><span class="lab">Reaction delay</span><span class="v">33 ms</span><p>from command to motion, on every joint.</p></div>
+      <div><span class="lab">Speed of response</span><span class="v">2.4 Hz</span><p>above this the joints cannot follow; above 1.4 Hz motion shrinks to the size of the slack.</p></div>
+      <div><span class="lab">Slower than its firmware</span><span class="v">0.66×</span><p>the acceleration the firmware allows, so the control loop, not the speed limit, shapes moves.</p></div>
+      <div><span class="lab">Random repeat noise</span><span class="v">0.9 mm</span><p>the floor no model can beat (0.66 mm when holding still).</p></div>
+    </div>
+    <div class="col" style="margin-top:24px">
+      <p>The slack is the strongest suspect. It is large and it depends on which way the joint last moved. A model can only predict it if it tracks which way each gear last pushed, and our friction-with-memory add-on did not capture it. Our reading: closing the last 2 mm needs a measurement of each joint's slack per arm, or stiffer hardware. This is an interpretation, not a tested result.</p>
+    </div>
+  </div></section>
+
+  <section class="view"><div class="in">
+    <div class="col">
+      <h2><span class="n">5</span>All pre-registered verdicts</h2>
+      <p>Every claim we set out to test, with the verdict the scoring script returned.</p>
+    </div>
+    <div class="tablewrap">
+    <table>
+      <thead><tr><th>Claim</th><th>Measured</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>A fitted servo model removes most of the stock error</td><td class="num">86 % [81, 87]</td><td><span class="tag pass">PASS</span></td></tr>
+        <tr><td>The twin beats BAM at equal data</td><td class="num">0.84 [0.69, 0.96]</td><td><span class="tag pass">PASS</span></td></tr>
+        <tr><td>Add-ons beyond the twin buy little</td><td class="num">1.05 and 1.00</td><td><span class="tag pass">BUY LITTLE</span></td></tr>
+        <tr><td>Warming up makes the model drift</td><td class="num">not larger, both days</td><td><span class="tag nr">NOT SHOWN</span></td></tr>
+        <tr><td>More data helped the twin more than more structure</td><td class="num">structure helped more</td><td><span class="tag fail">FAIL</span></td></tr>
+        <tr><td>Day 1's new data improved the twin</td><td class="num">0.99 [0.98, 1.02]</td><td><span class="tag inc">INCONCLUSIVE</span></td></tr>
+        <tr><td>A twin fitted on one kind of motion does worse on other kinds</td><td class="num">1 of 4 kinds</td><td><span class="tag inc">INCONCLUSIVE</span></td></tr>
+        <tr><td>A learned correction carries over to new motion</td><td class="num">0.85 [0.76, 0.93]</td><td><span class="tag inc">INCONCLUSIVE</span></td></tr>
+        <tr><td>The twin can weigh a payload within 30 g</td><td class="num">0 g bare, 40 g loaded</td><td><span class="tag inc">INCONCLUSIVE</span></td></tr>
+        <tr><td>Twin beats BAM at the gripper, by camera; twin-trained policy</td><td class="num">no cameras on day 2</td><td><span class="tag nr">NOT RUN</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="col" style="margin-top:20px">
+      <p class="note">One validity check flagged a change to the sealed test files after the freeze: on day 2 one motion block needed safe entry and exit moves added before it could run. The sealed motion itself was untouched and the change was recorded before any score. Scoring again without that block gives the same verdict on every line.</p>
+    </div>
+  </div></section>
+
+  <section class="view"><div class="in">
+    <div class="col">
+      <h2><span class="n">6</span>Limits of this study</h2>
+      <p>One arm, one test day, judged by the arm's own sensors. We checked those sensors against two cameras at still poses, not during motion. Every result above is not yet replicated. The public-arm results cover 26 arms but one recording session each, on the task the arm was recorded doing. Loaded results use one payload. The policy comparison is one evening with one trained policy per simulator.</p>
+
+      <h2 style="margin-top:40px"><span class="n">7</span>Related work</h2>
+      <p>Our servo model builds on BAM (Duclusaud et al., Rhoban) [1], which models the servo as a control loop driving a DC motor with load-dependent friction. Fitted 12 V parameters for this servo were proposed in BAM pull requests by apirrone (June 2025, from the Open Duck Mini) and T-K-233 (September 2026), and the BAM maintainers pushed updated STS3215 parameters to BAM's main branch in August 2026. Other public SO-101 fits, earliest first: Fontaine (blog, August 2026), so101-real2sim, vssinghh/so101-mjlab, MuJoCo Playground's system identification, and CodCodingCode/so101-actuation. Identified or learned actuator models are known to decide sim-to-real transfer on legged robots [2, 3, 4]. For the SO-101 itself, NVIDIA's sim-to-real course measures the gap per joint in Isaac Sim and learns it with a neural model trained on paired real data (SAGE + GapONet) [6], and also names gear slack as a source. This report adds a blind, pre-registered, whole-arm test on a low-cost arm, a per-arm fit checked on 26 unseen public arms, and a measurement of where modelling stops paying off.</p>
+
+      <h2 style="margin-top:40px"><span class="n">8</span>Data and code</h2>
+      <p>All code, the frozen models and their fingerprints, the raw day 1 and day 2 logs, and the scoring outputs will be released in the project repository. The pre-registered plan, with every amendment and its time, is part of the release.</p>
+      <ol class="refs" style="margin-top:12px">
+        <li>Duclusaud et al. BAM: extended servo actuator models. arXiv:2410.08650.</li>
+        <li>Tan et al. Sim-to-real: learning agile locomotion for quadruped robots. arXiv:1804.10332 (2018).</li>
+        <li>Hwangbo et al. Learning agile and dynamic motor skills for legged robots. arXiv:1901.08652 (2019).</li>
+        <li>PACE. arXiv:2509.06342 (2025).</li>
+        <li>MuJoCo Menagerie, robotstudio_so101 model; Isaac Lab SO101_CFG.</li>
+        <li>NVIDIA. Train an SO-101 robot from sim-to-real with NVIDIA Isaac, strategy 4: SAGE + GapONet. docs.nvidia.com/learning/physical-ai/sim-to-real-so-101 (2026).</li>
+      </ol>
+    </div>
+  </div></section>
+
+  <div class="ruler foot" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+  <footer class="titleblock">
+    <div><svg viewBox="-20 -10 1960 1940" role="img" aria-label="Vato Labs"><g fill="#f1ead1"><path transform="translate(-10.0 950.0) scale(1.00000 -1.29252)" d="M287 0C312 0 327 9 342 42L392 152C421 215 430 257 430 341V700C430 722 417 735 395 735H265C243 735 230 724 230 700V35C230 13 243 0 265 0ZM175 0C197 0 210 13 210 35V700C210 722 197 735 175 735H45C23 735 10 724 10 700V341C10 257 19 215 48 152L98 42C113 9 128 0 153 0Z"/><path transform="translate(430.0 950.0) scale(1.00000 -1.29252)" d="M395 0C417 0 430 13 430 35V394C430 478 421 520 392 583L342 693C327 726 312 735 287 735H265C243 735 230 722 230 700V419C230 397 243 384 265 384H316C320 384 322 382 322 378V370C322 366 320 364 316 364H265C243 364 230 351 230 329V35C230 11 243 0 265 0ZM175 0C197 0 210 13 210 35V329C210 351 197 364 175 364H124C120 364 118 366 118 370V378C118 382 120 384 124 384H175C197 384 210 397 210 419V700C210 722 197 735 175 735H153C128 735 113 726 98 693L48 583C19 520 10 478 10 394V35C10 11 23 0 45 0Z"/><path transform="translate(870.0 950.0) scale(1.00000 -1.29252)" d="M375 0C397 0 410 13 410 35V700C410 722 397 735 375 735H245C223 735 210 722 210 700V35C210 13 223 0 245 0ZM155 482C177 482 190 495 190 517V700C190 722 177 735 155 735H45C23 735 10 722 10 700V517C10 495 23 482 45 482ZM575 482C597 482 610 495 610 517V700C610 722 597 735 575 735H465C443 735 430 722 430 700V517C430 495 443 482 465 482Z"/><path transform="translate(1490.0 950.0) scale(1.00000 -1.29252)" d="M266 0C355 0 430 63 430 174V561C430 672 355 735 266 735H265C243 735 230 722 230 700V35C230 13 243 0 265 0ZM175 0C197 0 210 13 210 35V700C210 722 197 735 175 735H174C85 735 10 672 10 561V174C10 63 85 0 174 0Z"/><path transform="translate(-10.5 1920.0) scale(1.05000 -1.29252)" d="M175 0C197 0 210 13 210 35V700C210 722 197 735 175 735H45C23 735 10 722 10 700V35C10 13 23 0 45 0ZM375 0C397 0 410 13 410 35V210C410 232 397 245 375 245H265C243 245 230 232 230 210V35C230 13 243 0 265 0Z"/><path transform="translate(430.0 1920.0) scale(1.00000 -1.29252)" d="M395 0C417 0 430 13 430 35V394C430 478 421 520 392 583L342 693C327 726 312 735 287 735H265C243 735 230 722 230 700V419C230 397 243 384 265 384H316C320 384 322 382 322 378V370C322 366 320 364 316 364H265C243 364 230 351 230 329V35C230 11 243 0 265 0ZM175 0C197 0 210 13 210 35V329C210 351 197 364 175 364H124C120 364 118 366 118 370V378C118 382 120 384 124 384H175C197 384 210 397 210 419V700C210 722 197 735 175 735H153C128 735 113 726 98 693L48 583C19 520 10 478 10 394V35C10 11 23 0 45 0Z"/><path transform="translate(865.7 1920.0) scale(1.42857 -1.29252)" d="M175 0C197 0 210 13 210 35V700C210 722 197 735 175 735H45C23 735 10 724 10 700V35C10 11 23 0 45 0ZM266 397C355 397 430 460 430 561V571C430 672 355 735 266 735H265C243 735 230 722 230 700V432C230 410 243 397 265 397ZM266 0C355 0 430 63 430 184V195C430 316 355 379 266 379H265C243 379 230 366 230 344V35C230 13 243 0 265 0Z"/><path transform="translate(1490.0 1920.0) scale(1.00000 -1.29252)" d="M266 0C355 0 430 53 430 159V269C430 375 383 413 306 442L252 462C222 473 210 483 210 517V700C210 724 197 735 175 735H174C85 735 10 682 10 576V478C10 372 57 334 134 305L188 285C218 274 230 264 230 230V35C230 11 243 0 265 0ZM395 482C417 482 430 495 430 517V576C430 682 355 735 266 735H265C243 735 230 722 230 700V517C230 493 243 482 265 482ZM175 0C197 0 210 13 210 35V230C210 254 197 265 175 265H45C23 265 10 252 10 230V159C10 53 85 0 174 0Z"/></g></svg></div>
+    <div><span class="lab">Drawn by</span><span class="val">Vato Inasaridze</span></div>
+    <div><span class="lab">Subject</span><span class="val">SO-101 servo twin</span></div>
+    <div><span class="lab">Date · rev</span><span class="val mono">2026-11-27 · v2</span></div>
+    <div><span class="lab">Status</span><span class="val">Draft, not reviewed</span></div>
+  </footer>
+</main>
+<div class="endpad"></div>
+<div id="tip" hidden></div>
+
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const tip = document.getElementById("tip");
+  function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+  function txt(parent, x, y, s, cls, attrs) { const t = el("text", Object.assign({ x, y, class: cls || "t" }, attrs || {}), parent); t.textContent = s; return t; }
+  function hover(node, html) {
+    node.classList.add("mk");
+    node.addEventListener("pointermove", e => { tip.innerHTML = html; tip.hidden = false;
+      const w = tip.offsetWidth; tip.style.left = Math.min(e.clientX + 12, innerWidth - w - 8) + "px"; tip.style.top = (e.clientY + 14) + "px"; });
+    node.addEventListener("pointerleave", () => { tip.hidden = true; });
+  }
+  const V = n => `var(--${n})`;
+  const logx = (lo, hi, x0, x1) => v => x0 + (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) * (x1 - x0);
+  // marks: shape carries identity as well as colour
+  function mark(svg, kind, cx, cy, r) {
+    if (kind === "stock") return el("circle", { cx, cy, r: r - 0.5, fill: V("sheet"), stroke: V("mute"), "stroke-width": 2 }, svg);
+    if (kind === "bam") return el("rect", { x: cx - r + 0.5, y: cy - r + 0.5, width: 2 * r - 1, height: 2 * r - 1, fill: V("ink"), stroke: V("sheet"), "stroke-width": 1.5 }, svg);
+    if (kind === "gen") return el("path", { d: `M${cx} ${cy - r - 1} L${cx + r + 1} ${cy} L${cx} ${cy + r + 1} L${cx - r - 1} ${cy} Z`, fill: V("ink-2"), stroke: V("sheet"), "stroke-width": 1.5 }, svg);
+    return el("circle", { cx, cy, r, fill: V("data"), stroke: V("sheet"), "stroke-width": 1.5 }, svg);
+  }
+  function bar(svg, kind, x0, y, w, h) {
+    const a = { x: x0, y, width: Math.max(2, w), height: h };
+    if (kind === "stock") a.fill = V("mute");
+    else if (kind === "bam") a.fill = V("ink");
+    else if (kind === "twin") a.fill = V("data");
+    else if (kind === "add") Object.assign(a, { fill: V("data-wash"), stroke: V("data"), "stroke-width": 1, x: x0 + 0.5, y: y + 0.5, width: Math.max(2, w - 1), height: h - 1 });
+    else if (kind === "real") Object.assign(a, { fill: V("sheet"), stroke: V("ink"), "stroke-width": 1.5, x: x0 + 0.75, y: y + 0.75, width: Math.max(2, w - 1.5), height: h - 1.5 });
+    return el("rect", a, svg);
+  }
+  function arrow(svg, x1, x2, y, color, label, above) {
+    el("line", { x1, x2, y1: y, y2: y, stroke: color, "stroke-width": 1.5 }, svg);
+    [[x1, 1], [x2, -1]].forEach(([x, d]) => el("path", { d: `M${x} ${y} l${8 * d} -4 l0 8 Z`, fill: color }, svg));
+    const t = txt(svg, (x1 + x2) / 2, above ? y - 7 : y + 16, label, "tn", { "text-anchor": "middle", style: `fill:${color}` });
+    return t;
+  }
+
+  // Fig 2: sensor check (percent)
+  (function () {
+    const rows = [
+      ["Twin vs fitted BAM (measured)", 16, "twin", "the difference we report"],
+      ["Learned correction (measured)", 15, "twin", "the difference we report"],
+      ["Sensor error, worst case (estimate)", 4, "stock", "upper bound for any pair of models, estimated"],
+      ["Sensor error, actual effect", 0.2, "bam", "re-scoring day 1 with the camera-measured angle error"],
+    ];
+    const svg = document.getElementById("sensor"); const W = 880, L = 270, R = 70, rowH = 30, top = 6;
+    const H = top + rows.length * rowH + 28; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%"; svg.style.minWidth = "540px";
+    const x = v => L + v / 20 * (W - L - R); const g = el("g", { class: "grid" }, svg);
+    [0, 5, 10, 15, 20].forEach(t => { el("line", { x1: x(t), x2: x(t), y1: top, y2: H - 24 }, g); txt(svg, x(t), H - 8, t + (t === 20 ? " %" : ""), "t", { "text-anchor": "middle" }); });
+    rows.forEach((r, i) => { const y = top + i * rowH;
+      txt(svg, L - 10, y + 20, r[0], "t", { "text-anchor": "end" });
+      const b = bar(svg, r[2], L, y + 7, x(r[1]) - L, rowH - 13);
+      txt(svg, x(r[1]) + 6, y + 20, (r[1] < 1 ? r[1].toFixed(1) : r[1]) + " %", "tn");
+      hover(b, `<b>${r[0]}</b><br>${r[1]} %: ${r[3]}`); });
+  })();
+
+  // Fig 3: ladder
+  (function () {
+    const rows = [
+      ["Stock simulator (MuJoCo Menagerie)", 21.47, "stock", "No data from this arm"],
+      ["+ measured command delay", 13.62, "stock"],
+      ["+ firmware speed limit", 19.53, "stock"],
+      ["Published servo model (BAM, bench file)", 5.48, "stock"],
+      ["+ firmware speed limit", 3.46, "stock"],
+      ["Generic twin", 3.23, "stock"],
+      ["BAM fitted to this arm", 3.20, "bam", "Fitted on day 1"],
+      ["Our twin", 2.49, "twin"],
+      ["Twin + pose correction", 2.76, "add", "Add-ons on the twin"],
+      ["Twin + friction with memory", 2.51, "add"],
+      ["Twin + learned correction", 2.16, "add"],
+    ];
+    const svg = document.getElementById("ladder");
+    const W = 880, L = 290, R = 60, rowH = 26, gapH = 28; let y = 4;
+    const H = rows.length * rowH + 3 * gapH + 34; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%"; svg.style.minWidth = "560px";
+    const x = v => L + v / 22 * (W - L - R);
+    const g = el("g", { class: "grid" }, svg);
+    rows.forEach(r => { if (r[3]) { y += gapH; txt(svg, 0, y - 8, r[3], "th"); }
+      txt(svg, L - 10, y + 17, r[0], "t", { "text-anchor": "end" });
+      const b = bar(svg, r[2], L, y + 5, x(r[1]) - L, rowH - 9);
+      txt(svg, x(r[1]) + 6, y + 17, r[1].toFixed(1) + " mm", "tn");
+      hover(b, `<b>${r[0]}</b><br>${r[1].toFixed(2)} mm remaining error (median over 108 motions)`);
+      y += rowH; });
+    const yb = y + 4;
+    [0, 5, 10, 15, 20].forEach(t => { el("line", { x1: x(t), x2: x(t), y1: 20, y2: yb }, g); txt(svg, x(t), yb + 16, t + (t === 20 ? " mm" : ""), "t", { "text-anchor": "middle" }); });
+    el("line", { x1: x(0.896), x2: x(0.896), y1: 20, y2: yb, stroke: V("ink-2"), "stroke-dasharray": "4 3", "stroke-width": 1.5 }, svg);
+    txt(svg, x(0.896) + 5, 26, "random noise 0.9 mm", "t", { style: "font-size:11px" });
+  })();
+
+  // Fig 4: kinds of motion, bare and 200 g
+  const fams = [["Slow ramps"], ["Steps"], ["Speed sweeps"], ["Mixed waves"], ["Fast, full range"], ["Repeat probes"]];
+  const famData = {
+    bare: { stock: [12.67, 21.30, 21.82, 37.84, 32.07, 15.56], bam: [3.58, 7.92, 3.92, 2.80, 3.25, 3.33], twin: [1.53, 2.49, 2.68, 2.94, 2.97, 2.50] },
+    "200": { stock: [16.49, 24.73, 26.27, 38.29, 20.14, 24.89], bam: [6.86, 5.70, 5.72, 4.92, 4.00, 6.48], twin: [3.74, 3.88, 5.72, 5.01, 3.62, 5.40] } };
+  function famChart(id, key, title) {
+    const svg = document.getElementById(id); const W = 440, L = 112, R = 18, rowH = 30, top = 30;
+    const H = top + fams.length * rowH + 30; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%";
+    const x = logx(1, 50, L, W - R);
+    txt(svg, 0, 16, title, "th");
+    const g = el("g", { class: "grid" }, svg);
+    [1, 2, 5, 10, 20, 50].forEach(t => { el("line", { x1: x(t), x2: x(t), y1: top - 4, y2: H - 26 }, g); txt(svg, x(t), H - 10, t + (t === 50 ? " mm" : ""), "t", { "text-anchor": "middle" }); });
+    fams.forEach((f, i) => { const y = top + i * rowH + rowH / 2; const d = famData[key];
+      txt(svg, L - 10, y + 4, f[0], "t", { "text-anchor": "end" });
+      const vals = [d.stock[i], d.bam[i], d.twin[i]];
+      el("line", { x1: x(Math.min(...vals)), x2: x(Math.max(...vals)), y1: y, y2: y, stroke: V("hair"), "stroke-width": 2 }, svg);
+      [["stock", "Stock simulator"], ["bam", "BAM, fitted"], ["twin", "Our twin"]].forEach((m, j) => {
+        const c = mark(svg, m[0], x(vals[j]), y, 5.5);
+        hover(c, `<b>${f[0]}, ${key === "bare" ? "bare arm" : "200 g"}</b><br>${m[1]}: ${vals[j].toFixed(1)} mm`); }); });
+  }
+  famChart("fam-bare", "bare", "Bare arm");
+  famChart("fam-200", "200", "With 200 g at the gripper");
+
+  // Fig 5: 26 public arms
+  (function () {
+    const arms = [["dobri420",41.8,26.4,6.6],["LightwheelAI",37.6,18.4,10.4],["DecisionFacts",36.0,21.3,5.9],["IlyaGusev",33.8,19.9,6.0],["io-intelligence",29.7,9.6,4.2],["Twu31",28.6,14.5,4.0],["Hawkinski",27.4,15.5,6.3],["shubham4413",27.2,17.7,8.1],["youliangtan",26.8,13.3,7.0],["HynnMoop",25.3,8.9,3.5],["miketangmk",24.9,10.8,6.6],["aswinkumar99",24.5,8.3,3.7],["lichtphyz",24.5,11.5,8.1],["geonmin-kim",24.4,9.2,5.1],["Alkatt",22.7,10.1,3.9],["oxomi",22.4,6.4,3.9],["ewinchell07",22.2,7.2,3.3],["nicolasjjj",21.9,8.5,5.2],["cagataydev",21.7,7.5,5.4],["Tacoin",21.6,7.1,3.4],["hwanghwijun",20.8,9.4,9.0],["ammiellewb",17.5,8.9,5.1],["TomasAnderegg",16.9,6.4,2.9],["roboparadigm",16.9,5.9,4.7],["dongyoonkim",16.6,7.6,3.9],["shilpitha-03",15.6,6.9,5.0]];
+    const svg = document.getElementById("arms"); const W = 880, L = 130, R = 20, rowH = 19, top = 8;
+    const H = top + arms.length * rowH + 30; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%"; svg.style.minWidth = "560px";
+    const x = logx(2, 50, L, W - R); const g = el("g", { class: "grid" }, svg);
+    [2, 5, 10, 20, 50].forEach(t => { el("line", { x1: x(t), x2: x(t), y1: top, y2: H - 26 }, g); txt(svg, x(t), H - 10, t + (t === 50 ? " mm" : ""), "t", { "text-anchor": "middle" }); });
+    arms.forEach((a, i) => { const y = top + i * rowH + rowH / 2;
+      txt(svg, L - 10, y + 4, a[0], "t", { "text-anchor": "end", style: "font-size:11px" });
+      el("line", { x1: x(a[3]), x2: x(a[1]), y1: y, y2: y, stroke: V("hair"), "stroke-width": 2 }, svg);
+      [["stock", 1, "Stock simulator"], ["gen", 2, "One generic setting"], ["twin", 3, "Fitted on 1 min of this arm"]].forEach(m => {
+        const c = mark(svg, m[0], x(a[m[1]]), y, 4.5);
+        hover(c, `<b>${a[0]}</b><br>${m[2]}: ${a[m[1]].toFixed(1)} mm`); }); });
+  })();
+
+  // Fig 6: payload estimates
+  (function () {
+    const blocks = { d2_b_K1:[0,10,0], d2_b_M:[0,0,0], d2_b_K0:[0,0,0], d2_l_K0:[200,260,240], d2_l_R:[200,240,210], d2_l_K1:[200,260,240], d2_b_F2:[0,10,0], d2_b_V:[0,0,10], d2_b_H:[0,0,0], d2_l_H:[200,200,200], d2_b_C:[0,0,0], d2_l_C:[200,250,230], d2_l_S:[200,240,230], d2_b_F1:[0,0,0], d2_l_M:[200,230,210], d2_b_R:[0,0,0], d2_b_B:[0,10,10], d2_l_F2:[200,210,220], d2_b_S:[0,20,20] };
+    const names = { K0: "cold probe", K1: "warm probe", H: "holds", R: "ramps", V: "slack test", S: "steps", B: "mixed moves", C: "speed sweep", M: "mixed waves", F1: "fast policy-like", F2: "fast, full range" };
+    const svg = document.getElementById("mass"); const W = 880, L = 70, R = 20, top = 12, H = 260;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%"; svg.style.minWidth = "520px";
+    const y = v => top + (300 - v) / 300 * (H - top - 40); const g = el("g", { class: "grid" }, svg);
+    [0, 100, 200, 300].forEach(t => { el("line", { x1: L, x2: W - R, y1: y(t), y2: y(t) }, g); txt(svg, L - 8, y(t) + 4, t + " g", "t", { "text-anchor": "end" }); });
+    const gw = (W - L - R) / 2;
+    [["0 g (bare)", 0], ["200 g", 200]].forEach((gr, gi) => { const x0 = L + gi * gw + 30, x1 = L + (gi + 1) * gw - 30;
+      el("rect", { x: x0 - 10, y: y(gr[1]) - 3, width: x1 - x0 + 20, height: 6, fill: V("hair") }, svg);
+      txt(svg, (x0 + x1) / 2, H - 12, "True mass " + gr[0], "t", { "text-anchor": "middle", style: "fill:var(--ink)" });
+      const ks = Object.keys(blocks).filter(k => k.startsWith("d2_" + (gi ? "l" : "b"))).sort();
+      ks.forEach((k, i) => { const xx = x0 + (i + 0.5) * (x1 - x0) / ks.length; const b = blocks[k]; const nm = names[k.split("_")[2]];
+        [["twin", 1, -5, "Twin"], ["gen", 2, 5, "Twin + learned correction"]].forEach(m => {
+          const c = mark(svg, m[0], xx + m[2], y(b[m[1]]), 5);
+          hover(c, `<b>${nm}, true ${b[0]} g</b><br>${m[3]}: ${b[m[1]]} g`); }); }); });
+  })();
+
+  // Fig 7 top: policies from one source, with the gap dimension
+  const PX = (W, L, R) => v => L + v / 30 * (W - L - R);
+  (function () {
+    const rows = [["Stock simulator", 29.23, "stock"], ["No learning (inverse kinematics)", 23.90, "stock"], ["NVIDIA SysID model", 10.81, "stock"],
+      ["Our twin", 7.24, "twin"], ["BAM", 5.71, "bam"], ["20 min of real arm data", 4.36, "real"]];
+    const svg = document.getElementById("policy"); const W = 880, L = 240, R = 60, rowH = 30, top = 70;
+    const H = top + rows.length * rowH + 28; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%"; svg.style.minWidth = "560px";
+    const x = PX(W, L, R); const g = el("g", { class: "grid" }, svg);
+    txt(svg, 0, 14, "Trained on one source", "th");
+    [0, 5, 10, 15, 20, 25, 30].forEach(t => { el("line", { x1: x(t), x2: x(t), y1: top - 4, y2: H - 24 }, g); txt(svg, x(t), H - 8, t + (t === 30 ? " mm" : ""), "t", { "text-anchor": "middle" }); });
+    // dimension lines: full gap, and the part the twin closes
+    [4.36, 7.24, 29.23].forEach(v => el("line", { x1: x(v), x2: x(v), y1: 26, y2: top - 4, stroke: V("ink-2"), "stroke-dasharray": "2 3" }, svg));
+    arrow(svg, x(4.36), x(29.23), 34, "var(--ink)", "gap: stock-sim policy to real-data policy, 24.9 mm", true);
+    arrow(svg, x(7.24), x(29.23), 58, "var(--data)", "twin-trained closes 22.0 mm = 88 %", true);
+    rows.forEach((r, i) => { const y = top + i * rowH;
+      txt(svg, L - 10, y + 19, r[0], "t", { "text-anchor": "end" });
+      const b = bar(svg, r[2], L, y + 6, x(r[1]) - L, rowH - 12);
+      txt(svg, x(r[1]) + 6, y + 19, r[1].toFixed(1) + " mm", "tn");
+      hover(b, `<b>${r[0]}</b><br>median tracking error ${r[1].toFixed(2)} mm over 20 paths`); });
+  })();
+  // Fig 7 bottom: hybrid
+  (function () {
+    const rows = [["+ NVIDIA SysID data", 9.44, "stock", "R5+N / R5 1.06 [0.95, 1.43]"], ["5 min real data alone", 7.01, "real", "baseline"],
+      ["+ our twin data", 6.47, "twin", "R5+twin / R5 0.87 [0.75, 1.005]: not shown"], ["+ BAM data", 5.50, "bam", "R5+BAM / R5 0.79 [0.69, 0.85]"]];
+    const svg = document.getElementById("hybrid"); const W = 880, L = 240, R = 60, rowH = 30, top = 26;
+    const H = top + rows.length * rowH + 28; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%"; svg.style.minWidth = "560px";
+    const x = PX(W, L, R); const g = el("g", { class: "grid" }, svg);
+    txt(svg, 0, 14, "Hybrid: 5 min of real data + 200 min from a simulator", "th");
+    [0, 5, 10, 15, 20, 25, 30].forEach(t => { el("line", { x1: x(t), x2: x(t), y1: top - 4, y2: H - 24 }, g); txt(svg, x(t), H - 8, t + (t === 30 ? " mm" : ""), "t", { "text-anchor": "middle" }); });
+    rows.forEach((r, i) => { const y = top + i * rowH;
+      txt(svg, L - 10, y + 19, r[0], "t", { "text-anchor": "end" });
+      const b = bar(svg, r[2], L, y + 6, x(r[1]) - L, rowH - 12);
+      txt(svg, x(r[1]) + 6, y + 19, r[1].toFixed(1) + " mm", "tn");
+      hover(b, `<b>${r[0]}</b><br>${r[1].toFixed(2)} mm. ${r[3]}`); });
+  })();
+})();
+</script>
+<script>
+(function(){var b=document.getElementById("theme"),d=document.documentElement;
+function cur(){var t=d.getAttribute("data-theme");if(t)return t;return matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}
+function sync(){b.setAttribute("aria-pressed",cur()==="dark"?"true":"false")}
+b.addEventListener("click",function(){var n=cur()==="dark"?"light":"dark";d.setAttribute("data-theme",n);try{localStorage.setItem("theme",n)}catch(e){}sync()});sync()})();
+</script>
+
+</body>
+</html>
