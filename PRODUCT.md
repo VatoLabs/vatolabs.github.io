@@ -12,7 +12,7 @@ web
 Inferred: robotics people who land here from GitHub, LinkedIn, a hackathon or a job application. Three readers: (1) SO-101 / LeRobot builders who want their cheap arm to be accurate, (2) lab leads, startup founders and hiring managers sizing up Vato as an engineer, (3) collaborators and funders checking whether the lab is real. They give the page under a minute, usually on a phone first.
 
 ## Product Purpose
-Vato Labs (Vato Inasaridze) makes software that makes each ~$200 SO-101 robot arm go where it is told. Released 10 Nov 2026: so101-doctor (free, Apache-2.0), a read-only servo check plus a MuJoCo twin. Next, not released: per-arm calibration, then payload and force. The fitting and correction method is not public. Success: a visitor understands what exists today, believes the work is real and honest, and installs so101-doctor or emails Vato.
+Vato Labs (Vato Inasaridze) makes software that makes each ~$150 SO-101 robot arm go where it is told. Released 10 Nov 2026: so101-doctor (free, Apache-2.0), a read-only servo check plus a MuJoCo twin. Next, not released: per-arm calibration, then payload and force. The fitting and correction method is not public. Success: a visitor understands what exists today, believes the work is real and honest, and installs so101-doctor or emails Vato.
 
 ## Positioning
 Cheap arms miss because their servos are rarely modelled. Vato Labs models the real servo and publishes every result with its trial count, date and replication status. Mission line: "Decoupling robot progress from atoms".
