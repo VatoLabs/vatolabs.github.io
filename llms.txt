@@ -13,7 +13,9 @@ https://vatolabs.com/sysid-report
   generic setting on every arm.
 - A policy trained only in the twin closed 88 % of the gap to a policy trained on 20 min of real data; a BAM-trained
   policy did better (95 %). One evening, one task.
-- Not yet replicated on a second arm. Code release to follow.
+- Not yet replicated on a second arm.
+- Fit a twin to your own arm from a public or local LeRobot dataset (reads logs only, moves nothing):
+  https://github.com/VatoLabs/so101-arm-twin (MIT). It fits the plain-MuJoCo model family used for the 26 public arms, not the Python-runtime twin of the blind test.
 
 ## so101-doctor: instructions for AI agents
 

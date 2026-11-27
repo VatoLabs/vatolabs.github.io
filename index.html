@@ -38,8 +38,8 @@
   </nav>
   <h1 id="mission">Decoupling robot progress from atoms</h1>
   <div class="offer">
-    <p>Software that makes a $150 robot arm go where it is told. New: a blind test of our servo twin. First release: so101-doctor, a free servo check and simulated twin for the SO-101 arm.</p>
-    <a class="btn solid" href="/sysid-report">Read the report</a> <a class="btn" href="/doctor">Get so101-doctor</a>
+    <p>Software that makes a $150 robot arm go where it is told. New: a blind test of our servo twin, and a free tool that fits a twin to your own arm from a LeRobot recording.</p>
+    <a class="btn solid" href="/sysid-report">Read the report</a> <a class="btn" href="https://github.com/VatoLabs/so101-arm-twin">Fit your arm&rsquo;s twin</a>
   </div>
   <p class="caption">MRV jumping robot, built by hand. Frames from one jump.</p>
 </header>
@@ -109,7 +109,7 @@
           </tbody>
           <tfoot><tr><td colspan="2">Gripper tip in motion, from the joint encoders, checked against two cameras at still poses. One arm for the blind test, pre-registered. <a href="/sysid-report">The report</a>.</td></tr></tfoot>
         </table></div>
-        <p><span class="st ok">Tested blind</span> <span class="st todo">Not yet replicated</span> Method in the report; code to follow. <a class="btn" href="/sysid-report">Read the report</a></p>
+        <p><span class="st ok">Released</span> <span class="st todo">Not yet replicated</span> Fitting tool free, MIT. <a class="btn" href="/sysid-report">Read the report</a> <a class="btn" href="https://github.com/VatoLabs/so101-arm-twin">Fit your arm&rsquo;s twin</a></p>
       </article>
       <article class="step">
         <h3>4. Payload and force</h3>
@@ -169,7 +169,7 @@
       <caption class="sr">Lab log, newest first</caption>
       <thead><tr><th scope="col">Entry</th><th scope="col" class="n">Date</th></tr></thead>
       <tbody>
-        <tr><td>Report published: <a href="/sysid-report">Simulating a $150 robot arm</a>, a blind test of the servo twin</td><td class="n"><time datetime="2026-11-27">27 Nov 2026</time></td></tr>
+        <tr><td>Report published: <a href="/sysid-report">Simulating a $150 robot arm</a>, a blind test of the servo twin; <a href="https://github.com/VatoLabs/so101-arm-twin">so101-arm-twin</a> released: fit a twin to your own arm from a LeRobot recording</td><td class="n"><time datetime="2026-11-27">27 Nov 2026</time></td></tr>
         <tr><td>Blind test on motions never seen: fitting removes 86 % of the stock simulator&rsquo;s error; the twin beats BAM fitted to the same data by 16 % (one arm, pre-registered)</td><td class="n"><time datetime="2026-11-26">26 Nov 2026</time></td></tr>
         <tr><td>26 public SO-101 arms: a fit on 1 minute of each arm&rsquo;s own data beats the stock model and one generic setting on every arm</td><td class="n"><time datetime="2026-11-23">23 Nov 2026</time></td></tr>
         <tr><td>Policy test on the real arm: trained only in the twin, it beats stock- and NVIDIA-trained policies and closes 88 % of the gap to real data; BAM-trained does better still</td><td class="n"><time datetime="2026-11-19">19 Nov 2026</time></td></tr>
