@@ -15,9 +15,9 @@
 
   function el(n,at){const e=document.createElementNS(NS,n);for(const k in at)e.setAttribute(k,at[k]);return e;}
 
-  // STS3215-like position servo: PD on error, speed limit 299 deg/s (5.22 rad/s), 10 ms delay, +-0.5 deg backlash.
-  // An illustration from published limits, not a measurement.
-  function sim(T,amp){const dt=.001,N=1200,dl=10,vmax=298.8,kp=900,kd=55,umax=3e4,bl=.5;
+  // STS3215-like position servo: PD on error, speed limit 299 deg/s (5.22 rad/s), 33 ms delay (measured on our arm,
+  // 26 Nov), +-0.5 deg backlash. An illustration, not a measurement of this move.
+  function sim(T,amp){const dt=.001,N=1200,dl=33,vmax=298.8,kp=900,kd=55,umax=3e4,bl=.5;
     let m=0,v=0,o=0,peak=0,ip=0;const r=[],a=[];
     for(let i=0;i<N;i++){const s=Math.min(Math.max((i*dt-.1)/T,0),1);r.push(amp*(10*s**3-15*s**4+6*s**5));}
     for(let i=0;i<N;i++){const e=r[Math.max(0,i-dl)]-o;const u=Math.max(-umax,Math.min(umax,kp*e-kd*v));

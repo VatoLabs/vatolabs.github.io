@@ -2,6 +2,19 @@
 
 Vato Labs (Vato Inasaridze) builds open tools for the SO-101 robot arm. Site: https://vatolabs.com
 
+## Report: blind test of the SO-101 servo twin (27 Nov 2026)
+
+https://vatolabs.com/sysid-report
+- Pre-registered blind test on one arm (26 Nov 2026), motions never seen in fitting: a fitted servo model removes 86 %
+  [81, 87] of stock MuJoCo Menagerie's gripper-tip error in motion; the Vato Labs twin has 16 % less error than BAM
+  fitted to the same data (ratio 0.84 [0.69, 0.96]). Judged from joint encoders, checked against two cameras at
+  still poses.
+- 26 public SO-101 arms (LeRobot recordings): a fit on 1 minute of each arm's own data beats the stock model and one
+  generic setting on every arm.
+- A policy trained only in the twin closed 88 % of the gap to a policy trained on 20 min of real data; a BAM-trained
+  policy did better (95 %). One evening, one task.
+- Not yet replicated on a second arm. Code release to follow.
+
 ## so101-doctor: instructions for AI agents
 
 Page for people: https://vatolabs.com/doctor

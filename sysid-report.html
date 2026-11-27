@@ -212,7 +212,7 @@ td.num { font-family: var(--fm); font-size: 0.85rem; white-space: nowrap; }
     <div class="col">
       <h2><span class="n">1</span>The problem</h2>
       <p>The SO-101 is a popular open-source robot arm that costs about $150 in parts. People train robot policies for it in simulation, then run them on the real arm. That only works if the simulator moves like the real arm.</p>
-      <p>It does not. Each joint is driven by a hobby servo with its own hidden control loop, a speed limit in its firmware, and gears with slack. The standard simulator model ignores most of this. On 10 public arms it is 27 mm off at the gripper while the arm moves, and it reacts to commands in 24 to 40 ms where real arms take 121 to 187 ms.</p>
+      <p>It does not. Each joint is driven by a hobby servo with its own hidden control loop, a speed limit in its firmware, and friction that its soft position loop must overcome before it moves. The standard simulator model ignores most of this. On 10 public arms it is 27 mm off at the gripper while the arm moves, and it reacts to commands in 24 to 40 ms where real arms take 121 to 187 ms.</p>
       <p>We asked two questions. How much of that gap can a fitted model close? And when modelling stops helping, what is the hardware doing that no model here captures?</p>
     </div>
     <figure>
@@ -354,10 +354,10 @@ td.num { font-family: var(--fm); font-size: 0.85rem; white-space: nowrap; }
   <section class="view"><div class="in">
     <div class="col">
       <h2><span class="n">4</span>Where the hardware takes over</h2>
-      <p>After the twin, 2.5 mm of error is left. Running the same motions twice shows only 0.9 mm of it is random, so about 2.3 mm is repeatable: the arm does it the same way every time, yet none of our models predicts it. Direct measurements on day 1 point at the gearbox and the servo's control loop.</p>
+      <p>After the twin, 2.5 mm of error is left. Running the same motions twice shows only 0.9 mm of it is random, so about 2.3 mm is repeatable: the arm does it the same way every time, yet none of our models predicts it. Direct measurements on day 1 point at friction working against the servo's soft position loop.</p>
     </div>
     <div class="specs">
-      <div><span class="lab">Slack at reversals</span><span class="v">1.1–2.8°</span><p>a joint does not move until the command has reversed this far. The stock model assumes 1°.</p></div>
+      <div><span class="lab">Lost motion at reversals</span><span class="v">1.1–2.8°</span><p>a joint does not move until the command has reversed this far. The stock model assumes 1° of gear slack.</p></div>
       <div><span class="lab">Same target, two answers</span><span class="v">24 mm</span><p>apart at the gripper, depending on which side the joint came from.</p></div>
       <div><span class="lab">Reaction delay</span><span class="v">33 ms</span><p>from command to motion, on every joint.</p></div>
       <div><span class="lab">Speed of response</span><span class="v">2.4 Hz</span><p>above this the joints cannot follow; above 1.4 Hz motion shrinks to the size of the slack.</p></div>
@@ -365,7 +365,7 @@ td.num { font-family: var(--fm); font-size: 0.85rem; white-space: nowrap; }
       <div><span class="lab">Random repeat noise</span><span class="v">0.9 mm</span><p>the floor no model can beat (0.66 mm when holding still).</p></div>
     </div>
     <div class="col" style="margin-top:24px">
-      <p>The slack is the strongest suspect. It is large and it depends on which way the joint last moved. A model can only predict it if it tracks which way each gear last pushed, and our friction-with-memory add-on did not capture it. Our reading: closing the last 2 mm needs a measurement of each joint's slack per arm, or stiffer hardware. This is an interpretation, not a tested result.</p>
+      <p>This lost motion is the strongest suspect. It is large and it depends on which way the joint last moved. It is mostly not gear slack: friction divided by the stiffness of the servo's position loop predicts it on three joints (0.97 to 1.30° predicted, 1.10 to 1.30° measured) and about three quarters of it on the lift and elbow, where it also changes with pose as gravity loads the joint. Our friction-with-memory add-on did not capture it. Our reading: closing the last 2 mm needs a per-arm model of this friction band, by pose and direction, or a stiffer position loop. This is an interpretation, not a tested result, and we have not checked whether the angle sensor could see gear slack at all.</p>
     </div>
   </div></section>
 

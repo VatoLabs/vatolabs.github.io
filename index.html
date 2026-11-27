@@ -38,8 +38,8 @@
   </nav>
   <h1 id="mission">Decoupling robot progress from atoms</h1>
   <div class="offer">
-    <p>Software that makes a $150 robot arm go where it is told. First release: so101-doctor, a free servo check and simulated twin for the SO-101 arm.</p>
-    <a class="btn solid" href="/doctor">Get so101-doctor</a>
+    <p>Software that makes a $150 robot arm go where it is told. New: a blind test of our servo twin. First release: so101-doctor, a free servo check and simulated twin for the SO-101 arm.</p>
+    <a class="btn solid" href="/sysid-report">Read the report</a> <a class="btn" href="/doctor">Get so101-doctor</a>
   </div>
   <p class="caption">MRV jumping robot, built by hand. Frames from one jump.</p>
 </header>
@@ -70,7 +70,7 @@
       </div>
       <div class="plot-box"><svg id="plot" role="img" aria-label="Commanded angle and simulated servo angle over 1.2 seconds, with the peak lag dimensioned"></svg></div>
       <p class="key"><span class="k-ref">Command</span><span class="k-act">Servo</span><span class="k-dim">Peak lag</span></p>
-      <p class="simnote">Simulated from datasheet limits; 10 ms delay assumed. Not a measurement.</p>
+      <p class="simnote">Simulated: speed limit and backlash from published values, 33 ms delay as measured on our arm. Not a measurement of this move.</p>
     </figure>
   </section>
 
@@ -98,20 +98,22 @@
       </article>
       <article class="step">
         <h3>3. Calibrate each arm</h3>
-        <p>A twin of your own arm, fitted from a short recording session, used to make the real arm more precise.</p>
+        <p>A twin of your own arm, fitted from a short recording session, used to make the real arm more precise. Tested blind on motions it had never seen.</p>
         <div class="tw"><table>
-          <caption>Early result, our arm</caption>
+          <caption>Blind test, 26 Nov 2026</caption>
           <thead><tr><th scope="col">Measure</th><th scope="col" class="n">Result</th></tr></thead>
           <tbody>
-            <tr><td>Tip error with 200 g at the jaw</td><td class="n">5.1&times; lower</td></tr>
+            <tr><td>Stock simulator&rsquo;s error removed by fitting</td><td class="n">86 %</td></tr>
+            <tr><td>Error against BAM fitted to the same data</td><td class="n">16 % less</td></tr>
+            <tr><td>Public SO-101 arms predicted better after 1 min of their own data</td><td class="n">26 of 26</td></tr>
           </tbody>
-          <tfoot><tr><td colspan="2">Measured by camera at a tag on the gripper. One arm, one session, 9 Nov 2026.</td></tr></tfoot>
+          <tfoot><tr><td colspan="2">Gripper tip in motion, from the joint encoders, checked against two cameras at still poses. One arm for the blind test, pre-registered. <a href="/sysid-report">The report</a>.</td></tr></tfoot>
         </table></div>
-        <p><span class="st">In progress</span> <span class="st todo">Not yet replicated</span> Not released. <a class="btn" href="mailto:inasaridzevato@gmail.com?subject=Early%20access%3A%20SO-101%20calibration%20and%20force&amp;body=Name%3A%0AGitHub%20username%3A%0AHow%20many%20SO-101%20arms%3A%0AWhat%20for%20(event%2C%20project)%3A%0A">Request early access</a></p>
+        <p><span class="st ok">Tested blind</span> <span class="st todo">Not yet replicated</span> Method in the report; code to follow. <a class="btn" href="/sysid-report">Read the report</a></p>
       </article>
       <article class="step">
         <h3>4. Payload and force</h3>
-        <p>Payload and contact force from the servos&rsquo; own load readings, with no added sensor.</p>
+        <p>Payload and contact force from the servos&rsquo; own load readings, with no added sensor. In the blind test the twin told a 200 g load from a bare arm, but read it about 40 g heavy.</p>
         <p><span class="st">In progress</span> Early access, by request. <a class="btn" href="mailto:inasaridzevato@gmail.com?subject=Early%20access%3A%20SO-101%20calibration%20and%20force&amp;body=Name%3A%0AGitHub%20username%3A%0AHow%20many%20SO-101%20arms%3A%0AWhat%20for%20(event%2C%20project)%3A%0A">Request early access</a></p>
       </article>
     </div>
@@ -167,6 +169,10 @@
       <caption class="sr">Lab log, newest first</caption>
       <thead><tr><th scope="col">Entry</th><th scope="col" class="n">Date</th></tr></thead>
       <tbody>
+        <tr><td>Report published: <a href="/sysid-report">Simulating a $150 robot arm</a>, a blind test of the servo twin</td><td class="n"><time datetime="2026-11-27">27 Nov 2026</time></td></tr>
+        <tr><td>Blind test on motions never seen: fitting removes 86 % of the stock simulator&rsquo;s error; the twin beats BAM fitted to the same data by 16 % (one arm, pre-registered)</td><td class="n"><time datetime="2026-11-26">26 Nov 2026</time></td></tr>
+        <tr><td>26 public SO-101 arms: a fit on 1 minute of each arm&rsquo;s own data beats the stock model and one generic setting on every arm</td><td class="n"><time datetime="2026-11-23">23 Nov 2026</time></td></tr>
+        <tr><td>Policy test on the real arm: trained only in the twin, it beats stock- and NVIDIA-trained policies and closes 88 % of the gap to real data; BAM-trained does better still</td><td class="n"><time datetime="2026-11-19">19 Nov 2026</time></td></tr>
         <tr><td><a href="/doctor">so101-doctor</a> released: a read-only servo check for the SO-101 and a MuJoCo twin for arms at P 16 or P 32</td><td class="n"><time datetime="2026-11-10">10 Nov 2026</time></td></tr>
         <tr><td>Twin checked on the arm at P 32: tip 3.7 mm from the real one, 7.7 mm for the stock model (164 holds, not yet replicated)</td><td class="n"><time datetime="2026-11-10">10 Nov 2026</time></td></tr>
         <tr><td>First per-arm calibration result: tip error with 200 g at the jaw 5.1&times; lower, by camera (one session, not yet replicated)</td><td class="n"><time datetime="2026-11-09">9 Nov 2026</time></td></tr>
