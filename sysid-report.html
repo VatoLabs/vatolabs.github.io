@@ -360,7 +360,7 @@ td.num { font-family: var(--fm); font-size: 0.85rem; white-space: nowrap; }
       <div><span class="lab">Lost motion at reversals</span><span class="v">1.1–2.8°</span><p>a joint does not move until the command has reversed this far. The stock model assumes 1° of gear slack.</p></div>
       <div><span class="lab">Same target, two answers</span><span class="v">24 mm</span><p>apart at the gripper, depending on which side the joint came from.</p></div>
       <div><span class="lab">Reaction delay</span><span class="v">33 ms</span><p>from command to motion, on every joint.</p></div>
-      <div><span class="lab">Speed of response</span><span class="v">2.4 Hz</span><p>above this the joints cannot follow; above 1.4 Hz motion shrinks to the size of the slack.</p></div>
+      <div><span class="lab">Speed of response</span><span class="v">2.4 Hz</span><p>above this the joints cannot follow; above 1.4 Hz motion shrinks to the size of the lost motion.</p></div>
       <div><span class="lab">Slower than its firmware</span><span class="v">0.66×</span><p>the acceleration the firmware allows, so the control loop, not the speed limit, shapes moves.</p></div>
       <div><span class="lab">Random repeat noise</span><span class="v">0.9 mm</span><p>the floor no model can beat (0.66 mm when holding still).</p></div>
     </div>
@@ -558,7 +558,7 @@ td.num { font-family: var(--fm); font-size: 0.85rem; white-space: nowrap; }
   // Fig 6: payload estimates
   (function () {
     const blocks = { d2_b_K1:[0,10,0], d2_b_M:[0,0,0], d2_b_K0:[0,0,0], d2_l_K0:[200,260,240], d2_l_R:[200,240,210], d2_l_K1:[200,260,240], d2_b_F2:[0,10,0], d2_b_V:[0,0,10], d2_b_H:[0,0,0], d2_l_H:[200,200,200], d2_b_C:[0,0,0], d2_l_C:[200,250,230], d2_l_S:[200,240,230], d2_b_F1:[0,0,0], d2_l_M:[200,230,210], d2_b_R:[0,0,0], d2_b_B:[0,10,10], d2_l_F2:[200,210,220], d2_b_S:[0,20,20] };
-    const names = { K0: "cold probe", K1: "warm probe", H: "holds", R: "ramps", V: "slack test", S: "steps", B: "mixed moves", C: "speed sweep", M: "mixed waves", F1: "fast policy-like", F2: "fast, full range" };
+    const names = { K0: "cold probe", K1: "warm probe", H: "holds", R: "ramps", V: "reversal test", S: "steps", B: "mixed moves", C: "speed sweep", M: "mixed waves", F1: "fast policy-like", F2: "fast, full range" };
     const svg = document.getElementById("mass"); const W = 880, L = 70, R = 20, top = 12, H = 260;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%"; svg.style.minWidth = "520px";
     const y = v => top + (300 - v) / 300 * (H - top - 40); const g = el("g", { class: "grid" }, svg);
